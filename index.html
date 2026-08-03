@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>Frosted Calendar</title>
+<meta name="description" content="A premium glassmorphism calendar that works fully offline.">
+<meta name="theme-color" content="#0b0b0f">
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Frosted">
+<meta name="mobile-web-app-capable" content="yes">
+
+<style>
+  :root{
+    --radius-shell: 34px;
+    --radius-card: 26px;
+    --gap: 16px;
+    --blur: 5px;
+  }
+
+  html[data-theme="dark"]{
+    --overlay-top: rgba(6,6,10,0.20);
+    --overlay-bottom: rgba(6,6,10,0.55);
+    --glass-bg: rgba(255,255,255,0.07);
+    --glass-border: rgba(255,255,255,0.16);
+    --shell-shadow: 0 20px 60px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08);
+    --text-primary: #f5f6f8;
+    --text-secondary: rgba(245,246,248,0.5);
+    --text-tertiary: rgba(245,246,248,0.28);
+
+    --cell-bg-hover: rgba(255,255,255,0.10);
+    --today-bg: #ffd9a8;
+    --today-text: #1c1c1e;
+    --selected-ring: rgba(255,255,255,0.55);
+    --dot-color: #ffd9a8;
+
+    --pill-bg: rgba(255,255,255,0.12);
+    --pill-bg-active: rgba(255,255,255,0.24);
+
+    --accent: #ff9f43;
+    --divider: rgba(255,255,255,0.10);
+    --scrim: rgba(6,6,10,0.55);
+    --input-bg: rgba(255,255,255,0.08);
+    --danger: #ff6b6b;
+    --danger-bg: rgba(255,80,80,0.14);
+  }
+
+  html[data-theme="light"]{
+    --overlay-top: rgba(255,255,255,0.10);
+    --overlay-bottom: rgba(255,255,255,0.45);
+    --glass-bg: rgba(255,255,255,0.38);
+    --glass-border: rgba(255,255,255,0.65);
+    --shell-shadow: 0 20px 60px rgba(30,30,40,0.18), inset 0 1px 0 rgba(255,255,255,0.6);
+    --text-primary: #17171a;
+    --text-secondary: rgba(23,23,26,0.55);
+    --text-tertiary: rgba(23,23,26,0.28);
+
+    --cell-bg-hover: rgba(255,255,255,0.5);
+    --today-bg: #d9772b;
+    --today-text: #ffffff;
+    --selected-ring: rgba(23,23,26,0.35);
+    --dot-color: #d9772b;
+
+    --pill-bg: rgba(255,255,255,0.5);
+    --pill-bg-active: rgba(255,255,255,0.8);
+
+    --accent: #d9772b;
+    --divider: rgba(23,23,26,0.08);
+    --scrim: rgba(255,255,255,0.55);
+    --input-bg: rgba(255,255,255,0.55);
+    --danger: #e04848;
+    --danger-bg: rgba(224,72,72,0.12);
+  }
+
+  *{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body{ height: 100%; margin: 0; overscroll-behavior: none; }
+
+  body{
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text-primary);
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 22px;
+    position: relative;
+    isolation: isolate;
+    transition: color .35s ease;
+  }
+
+  .backdrop{ position: fixed; inset: 0; z-index: -2; background-image: url('bg.png'); background-size: cover; background-position: center; }
+  .backdrop::after{ content:""; position:absolute; inset:0; background: linear-gradient(180deg, var(--overlay-top), var(--overlay-bottom)); transition: background .35s ease; }
+
+  .app{ width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: var(--gap); }
+
+  .glass{
+    border-radius: var(--radius-shell);
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(var(--blur)) saturate(140%);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(140%);
+    box-shadow: var(--shell-shadow);
+    transition: background .35s ease, border-color .35s ease;
+  }
+
+  /* ---------- Header ---------- */
+  .cal-header{ padding: 18px 18px 6px; }
+
+  .header-top{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .today-pill{
+    border: none;
+    background: var(--pill-bg);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background .15s ease, transform .12s ease;
+  }
+  .today-pill:active{ transform: scale(0.94); background: var(--pill-bg-active); }
+
+  .theme-toggle{
+    position: relative; width: 62px; height: 34px; border-radius: 999px;
+    border: 1px solid var(--glass-border); background: var(--pill-bg);
+    display: flex; align-items: center; padding: 3px; cursor: pointer;
+  }
+  .theme-toggle .icons{ position:absolute; inset:0; display:flex; align-items:center; justify-content:space-between; padding:0 8px; pointer-events:none; }
+  .theme-toggle .icons svg{ width:15px; height:15px; opacity:0.7; }
+  .theme-toggle .knob{ width:28px; height:28px; border-radius:50%; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,0.3); transition: transform .3s cubic-bezier(.4,0,.2,1); z-index:1; }
+  html[data-theme="dark"] .theme-toggle .knob{ transform: translateX(0); }
+  html[data-theme="light"] .theme-toggle .knob{ transform: translateX(28px); }
+
+  .month-nav{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .month-title{ font-size: 24px; font-weight: 600; letter-spacing: 0.2px; }
+  .month-title span{ color: var(--text-secondary); font-weight: 500; }
+
+  .nav-btn{
+    width: 36px; height: 36px; border-radius: 50%; border: none;
+    background: var(--pill-bg); color: var(--text-primary);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: transform .12s ease, background .15s ease;
+  }
+  .nav-btn:active{ transform: scale(0.9); background: var(--pill-bg-active); }
+  .nav-btn svg{ width: 17px; height: 17px; }
+  .nav-group{ display:flex; gap: 8px; }
+
+  .weekday-row{
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    padding: 0 4px 10px;
+  }
+  .weekday-row span{
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+  }
+
+  /* ---------- Grid ---------- */
+  .cal-grid-card{ padding: 10px 12px 18px; }
+
+  .day-grid{
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    row-gap: 4px;
+    touch-action: pan-y;
+  }
+
+  .day-cell{
+    position: relative;
+    aspect-ratio: 1 / 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .day-num{
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text-primary);
+    transition: background .15s ease, color .15s ease, transform .12s ease;
+  }
+  .day-cell:active .day-num{ transform: scale(0.88); }
+
+  .day-cell.outside .day-num{ color: var(--text-tertiary); }
+
+  .day-cell.today .day-num{ background: var(--today-bg); color: var(--today-text); font-weight: 700; }
+
+  .day-cell.selected:not(.today) .day-num{ box-shadow: inset 0 0 0 2px var(--selected-ring); }
+
+  .day-dot{
+    position: absolute;
+    bottom: 3px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--dot-color);
+    opacity: 0;
+  }
+  .day-cell.has-event .day-dot{ opacity: 1; }
+  .day-cell.today.has-event .day-dot{ background: var(--today-text); opacity: 0.85; }
+
+  /* ---------- Scrim & Drawer ---------- */
+  .scrim{
+    position: fixed; inset: 0; background: var(--scrim); backdrop-filter: blur(2px);
+    opacity: 0; pointer-events: none; transition: opacity .3s ease; z-index: 10;
+  }
+  .scrim.open{ opacity: 1; pointer-events: all; }
+
+  .event-drawer{
+    position: fixed; left: 0; right: 0; bottom: 0; max-width: 420px; margin: 0 auto;
+    max-height: 78vh;
+    border-radius: 28px 28px 0 0;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    box-shadow: 0 -10px 40px rgba(0,0,0,0.3);
+    transform: translateY(105%);
+    transition: transform .35s cubic-bezier(.32,.72,0,1);
+    z-index: 11;
+    display: flex;
+    flex-direction: column;
+    padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+  }
+  .event-drawer.open{ transform: translateY(0); }
+
+  .drawer-handle{ width: 36px; height: 4px; border-radius: 2px; background: var(--divider); margin: 0 auto 12px; }
+
+  .drawer-header{
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 12px; margin-bottom: 8px; border-bottom: 1px solid var(--divider);
+  }
+  .drawer-header h2{ font-size: 17px; font-weight: 600; margin: 0; }
+  .drawer-header .close-btn{
+    width: 30px; height: 30px; border-radius: 50%; border: none;
+    background: var(--pill-bg); color: var(--text-primary);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .drawer-header .close-btn svg{ width: 14px; height: 14px; }
+
+  .event-list{ overflow-y: auto; display: flex; flex-direction: column; gap: 2px; max-height: 32vh; }
+
+  .event-empty{ text-align: center; color: var(--text-tertiary); font-size: 14px; padding: 24px 0; }
+
+  .event-item{
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 6px; border-bottom: 1px solid var(--divider);
+  }
+  .event-item:last-child{ border-bottom: none; }
+
+  .event-time{
+    font-family: ui-monospace, "SF Mono", "Space Mono", monospace;
+    font-size: 12px;
+    color: var(--accent);
+    min-width: 56px;
+    font-weight: 600;
+  }
+  .event-time.no-time{ color: var(--text-tertiary); }
+
+  .event-info{ flex: 1; overflow: hidden; }
+  .event-title{ font-size: 15px; font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .event-notes{ font-size: 12px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .event-delete{
+    flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; border: none;
+    background: var(--danger-bg); color: var(--danger);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .event-delete svg{ width: 13px; height: 13px; }
+
+  .add-event-toggle{
+    margin-top: 12px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px;
+    border-radius: 16px;
+    border: 1px dashed var(--glass-border);
+    background: transparent;
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .add-event-toggle svg{ width: 16px; height: 16px; }
+
+  .add-event-form{
+    margin-top: 12px;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .add-event-form.open{ display: flex; }
+
+  .add-event-form input, .add-event-form textarea{
+    width: 100%;
+    border: 1px solid var(--glass-border);
+    background: var(--input-bg);
+    border-radius: 14px;
+    padding: 12px 14px;
+    font-size: 14px;
+    color: var(--text-primary);
+    font-family: inherit;
+    outline: none;
+  }
+  .add-event-form input::placeholder, .add-event-form textarea::placeholder{ color: var(--text-tertiary); }
+  .add-event-form textarea{ resize: none; height: 56px; }
+
+  .form-row{ display: flex; gap: 10px; }
+  .form-row input[type="time"]{ flex: none; width: 130px; }
+
+  .form-actions{ display: flex; gap: 10px; margin-top: 2px; }
+  .form-actions button{
+    flex: 1;
+    border: none;
+    border-radius: 14px;
+    padding: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-cancel{ background: var(--pill-bg); color: var(--text-primary); }
+  .btn-save{ background: var(--accent); color: #17171a; }
+
+  @media (max-width: 340px){
+    .day-num{ width: 34px; height: 34px; font-size: 14px; }
+    .month-title{ font-size: 21px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="backdrop"></div>
+
+<main class="app">
+
+  <section class="glass cal-header">
+    <div class="header-top">
+      <button class="today-pill" id="todayBtn">Today</button>
+      <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
+        <span class="icons">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"></path></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path></svg>
+        </span>
+        <span class="knob"></span>
+      </button>
+    </div>
+
+    <div class="month-nav">
+      <div class="month-title" id="monthTitle">Month <span>Year</span></div>
+      <div class="nav-group">
+        <button class="nav-btn" id="prevBtn" aria-label="Previous month">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg>
+        </button>
+        <button class="nav-btn" id="nextBtn" aria-label="Next month">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"></path></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="weekday-row">
+      <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+    </div>
+  </section>
+
+  <section class="glass cal-grid-card">
+    <div class="day-grid" id="dayGrid"></div>
+  </section>
+
+</main>
+
+<!-- Event drawer -->
+<div class="scrim" id="scrim"></div>
+<div class="event-drawer" id="eventDrawer" role="dialog" aria-label="Events for selected day">
+  <div class="drawer-handle"></div>
+  <div class="drawer-header">
+    <h2 id="drawerDate">Select a date</h2>
+    <button class="close-btn" id="closeDrawerBtn" aria-label="Close">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"></path></svg>
+    </button>
+  </div>
+
+  <div class="event-list" id="eventList">
+    <div class="event-empty" id="eventEmpty">No events yet</div>
+  </div>
+
+  <button class="add-event-toggle" id="addEventToggle">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
+    Add event
+  </button>
+
+  <form class="add-event-form" id="addEventForm">
+    <input type="text" id="eventTitleInput" placeholder="Event title" maxlength="60" required>
+    <div class="form-row">
+      <input type="time" id="eventTimeInput">
+      <input type="text" id="eventNotesInput" placeholder="Notes (optional)" maxlength="80">
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn-cancel" id="cancelEventBtn">Cancel</button>
+      <button type="submit" class="btn-save">Save</button>
+    </div>
+  </form>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- Theme ---------------- */
+  var root = document.documentElement;
+  var themeToggle = document.getElementById('themeToggle');
+  var savedTheme = localStorage.getItem('frostedTheme') || 'dark';
+  root.setAttribute('data-theme', savedTheme);
+
+  themeToggle.addEventListener('click', function(){
+    var current = root.getAttribute('data-theme');
+    var next = current === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    localStorage.setItem('frostedTheme', next);
+  });
+
+  /* ---------------- Date helpers ---------------- */
+  var MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+  function pad(n){ return n < 10 ? "0" + n : "" + n; }
+  function dateKey(d){ return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
+  function isSameDay(a, b){ return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate(); }
+
+  var today = new Date();
+  var viewYear = today.getFullYear();
+  var viewMonth = today.getMonth();
+  var selectedDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+  /* ---------------- Events storage ---------------- */
+  var EVENTS_KEY = 'frostedCalendarEvents';
+
+  function getAllEvents(){
+    try{
+      var raw = localStorage.getItem(EVENTS_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch(e){ return {}; }
+  }
+  function saveAllEvents(obj){ localStorage.setItem(EVENTS_KEY, JSON.stringify(obj)); }
+
+  function getEventsFor(key){
+    var all = getAllEvents();
+    var list = all[key] || [];
+    list.sort(function(a,b){
+      if (!a.time && !b.time) return 0;
+      if (!a.time) return 1;
+      if (!b.time) return -1;
+      return a.time.localeCompare(b.time);
+    });
+    return list;
+  }
+
+  function addEvent(key, title, time, notes){
+    var all = getAllEvents();
+    if (!all[key]) all[key] = [];
+    all[key].push({ id: Date.now() + "-" + Math.random().toString(36).slice(2,7), title: title, time: time || "", notes: notes || "" });
+    saveAllEvents(all);
+  }
+
+  function deleteEvent(key, id){
+    var all = getAllEvents();
+    if (!all[key]) return;
+    all[key] = all[key].filter(function(ev){ return ev.id !== id; });
+    if (all[key].length === 0) delete all[key];
+    saveAllEvents(all);
+  }
+
+  function hasEvents(key){
+    var all = getAllEvents();
+    return !!(all[key] && all[key].length);
+  }
+
+  /* ---------------- Calendar rendering ---------------- */
+  var monthTitle = document.getElementById('monthTitle');
+  var dayGrid = document.getElementById('dayGrid');
+
+  function renderCalendar(){
+    monthTitle.innerHTML = MONTH_NAMES[viewMonth] + " <span>" + viewYear + "</span>";
+    dayGrid.innerHTML = "";
+
+    var firstOfMonth = new Date(viewYear, viewMonth, 1);
+    var startOffset = firstOfMonth.getDay(); // 0=Sun
+    var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    var daysInPrevMonth = new Date(viewYear, viewMonth, 0).getDate();
+
+    var totalCells = 42; // 6 weeks, fixed height like iOS
+    var cellsData = [];
+
+    // leading days from previous month
+    for (var i = 0; i < startOffset; i++){
+      var d = daysInPrevMonth - startOffset + i + 1;
+      var pm = viewMonth === 0 ? 11 : viewMonth - 1;
+      var py = viewMonth === 0 ? viewYear - 1 : viewYear;
+      cellsData.push({ date: new Date(py, pm, d), outside: true });
+    }
+    // current month days
+    for (var d2 = 1; d2 <= daysInMonth; d2++){
+      cellsData.push({ date: new Date(viewYear, viewMonth, d2), outside: false });
+    }
+    // trailing days from next month
+    var remaining = totalCells - cellsData.length;
+    var nm = viewMonth === 11 ? 0 : viewMonth + 1;
+    var ny = viewMonth === 11 ? viewYear + 1 : viewYear;
+    for (var d3 = 1; d3 <= remaining; d3++){
+      cellsData.push({ date: new Date(ny, nm, d3), outside: true });
+    }
+
+    cellsData.forEach(function(item){
+      var cell = document.createElement('button');
+      cell.type = "button";
+      cell.className = "day-cell" + (item.outside ? " outside" : "");
+
+      var key = dateKey(item.date);
+      if (isSameDay(item.date, today)) cell.classList.add('today');
+      if (isSameDay(item.date, selectedDate)) cell.classList.add('selected');
+      if (hasEvents(key)) cell.classList.add('has-event');
+
+      var num = document.createElement('span');
+      num.className = 'day-num';
+      num.textContent = item.date.getDate();
+
+      var dot = document.createElement('span');
+      dot.className = 'day-dot';
+
+      cell.appendChild(num);
+      cell.appendChild(dot);
+
+      cell.addEventListener('click', function(){
+        if (item.outside){
+          viewYear = item.date.getFullYear();
+          viewMonth = item.date.getMonth();
+        }
+        selectedDate = item.date;
+        renderCalendar();
+        openDrawerFor(selectedDate);
+      });
+
+      dayGrid.appendChild(cell);
+    });
+  }
+
+  function goPrevMonth(){
+    viewMonth--;
+    if (viewMonth < 0){ viewMonth = 11; viewYear--; }
+    renderCalendar();
+  }
+  function goNextMonth(){
+    viewMonth++;
+    if (viewMonth > 11){ viewMonth = 0; viewYear++; }
+    renderCalendar();
+  }
+  function goToday(){
+    viewYear = today.getFullYear();
+    viewMonth = today.getMonth();
+    selectedDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    renderCalendar();
+  }
+
+  document.getElementById('prevBtn').addEventListener('click', goPrevMonth);
+  document.getElementById('nextBtn').addEventListener('click', goNextMonth);
+  document.getElementById('todayBtn').addEventListener('click', goToday);
+
+  /* ---------------- Swipe navigation ---------------- */
+  var touchStartX = 0, touchStartY = 0;
+  dayGrid.addEventListener('touchstart', function(e){
+    touchStartX = e.changedTouches[0].screenX;
+    touchStartY = e.changedTouches[0].screenY;
+  }, { passive: true });
+  dayGrid.addEventListener('touchend', function(e){
+    var dx = e.changedTouches[0].screenX - touchStartX;
+    var dy = e.changedTouches[0].screenY - touchStartY;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5){
+      if (dx < 0) goNextMonth(); else goPrevMonth();
+    }
+  }, { passive: true });
+
+  /* ---------------- Event drawer ---------------- */
+  var scrim = document.getElementById('scrim');
+  var eventDrawer = document.getElementById('eventDrawer');
+  var drawerDate = document.getElementById('drawerDate');
+  var eventList = document.getElementById('eventList');
+  var eventEmpty = document.getElementById('eventEmpty');
+  var addEventToggle = document.getElementById('addEventToggle');
+  var addEventForm = document.getElementById('addEventForm');
+  var eventTitleInput = document.getElementById('eventTitleInput');
+  var eventTimeInput = document.getElementById('eventTimeInput');
+  var eventNotesInput = document.getElementById('eventNotesInput');
+  var cancelEventBtn = document.getElementById('cancelEventBtn');
+  var closeDrawerBtn = document.getElementById('closeDrawerBtn');
+
+  var WEEKDAY_NAMES = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+
+  function formatTime(t){
+    if (!t) return "";
+    var parts = t.split(":");
+    var h = parseInt(parts[0], 10);
+    var m = parts[1];
+    var suffix = h >= 12 ? "PM" : "AM";
+    var h12 = h % 12; if (h12 === 0) h12 = 12;
+    return h12 + ":" + m + " " + suffix;
+  }
+
+  function renderEventList(key){
+    var list = getEventsFor(key);
+    eventList.innerHTML = "";
+    if (list.length === 0){
+      eventList.appendChild(eventEmpty);
+      return;
+    }
+    list.forEach(function(ev){
+      var row = document.createElement('div');
+      row.className = 'event-item';
+
+      var time = document.createElement('div');
+      time.className = 'event-time' + (ev.time ? "" : " no-time");
+      time.textContent = ev.time ? formatTime(ev.time) : "All day";
+
+      var info = document.createElement('div');
+      info.className = 'event-info';
+      var title = document.createElement('div');
+      title.className = 'event-title';
+      title.textContent = ev.title;
+      info.appendChild(title);
+      if (ev.notes){
+        var notes = document.createElement('div');
+        notes.className = 'event-notes';
+        notes.textContent = ev.notes;
+        info.appendChild(notes);
+      }
+
+      var del = document.createElement('button');
+      del.className = 'event-delete';
+      del.setAttribute('aria-label', 'Delete event');
+      del.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>';
+      del.addEventListener('click', function(){
+        deleteEvent(key, ev.id);
+        renderEventList(key);
+        renderCalendar();
+      });
+
+      row.appendChild(time);
+      row.appendChild(info);
+      row.appendChild(del);
+      eventList.appendChild(row);
+    });
+  }
+
+  var currentDrawerKey = null;
+
+  function openDrawerFor(date){
+    currentDrawerKey = dateKey(date);
+    var label = WEEKDAY_NAMES[date.getDay()] + ", " + MONTH_NAMES[date.getMonth()] + " " + date.getDate();
+    drawerDate.textContent = label;
+    renderEventList(currentDrawerKey);
+    closeForm();
+    eventDrawer.classList.add('open');
+    scrim.classList.add('open');
+  }
+
+  function closeDrawer(){
+    eventDrawer.classList.remove('open');
+    scrim.classList.remove('open');
+    closeForm();
+  }
+
+  function openForm(){
+    addEventForm.classList.add('open');
+    addEventToggle.style.display = 'none';
+    eventTitleInput.focus();
+  }
+  function closeForm(){
+    addEventForm.classList.remove('open');
+    addEventToggle.style.display = 'flex';
+    addEventForm.reset();
+  }
+
+  addEventToggle.addEventListener('click', openForm);
+  cancelEventBtn.addEventListener('click', closeForm);
+
+  addEventForm.addEventListener('submit', function(e){
+    e.preventDefault();
+    var title = eventTitleInput.value.trim();
+    if (!title) return;
+    addEvent(currentDrawerKey, title, eventTimeInput.value, eventNotesInput.value.trim());
+    closeForm();
+    renderEventList(currentDrawerKey);
+    renderCalendar();
+  });
+
+  scrim.addEventListener('click', closeDrawer);
+  closeDrawerBtn.addEventListener('click', closeDrawer);
+
+  /* ---------------- Init ---------------- */
+  renderCalendar();
+
+  /* ---------------- Service worker ---------------- */
+  if ('serviceWorker' in navigator){
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('service-worker.js').catch(function(err){
+        console.warn('Service worker registration failed:', err);
+      });
+    });
+  }
+})();
+</script>
+</body>
+</html>
